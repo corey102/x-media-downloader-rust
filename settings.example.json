@@ -1,0 +1,15 @@
+{
+  "cookie": "",
+  "save_dir": "./downloads",
+  "accounts": "",
+  "account_workers": 2,
+  "download_workers": 6,
+  "mode": "incremental",
+  "max_pages": 500,
+  "page_delay_ms": 850,
+  "download_attempts": 3,
+  "max_file_mb": 2048,
+  "proxy": "",
+  "no_progress_pages": 3,
+  "show_skip_log": true
+}
