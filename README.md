@@ -1,39 +1,492 @@
-# X Rust Media — V0.5 私有审查候选
 
-> 尚未编译或联网验证。不是正式发行版，也不是可直接联网运行的公开安装包。仅供作者私有审查；第三方来源、平台授权及许可证尚未确认。不要公开推送。
+# X Rust Media
 
-## 这个工具做什么？
+一个基于 Rust 开发的轻量级 Windows 媒体下载与归档工具。
 
-这是 Windows 上的本地媒体整理工具。输入账号名称，可规划扫描账号可访问的历史媒体；输入单条 Post 链接，仅规划获取该条内容自身的图片和视频。支持多个目标混合输入。程序设计为选择平台提供的最高可用图片及 MP4 视频质量，不能恢复上传前原文件。通过本地 SQLite 索引、媒体标识及文件哈希减少重复下载。不会保证完整历史覆盖。
+A lightweight, beginner-friendly Rust tool for downloading and archiving media from X (Twitter), with batch processing and duplicate detection.
 
-## 第一次使用：先离线检查
+![Version](https://img.shields.io/badge/version-0.5.0-blue)
+![Platform](https://img.shields.io/badge/platform-Windows-blue)
+![Language](https://img.shields.io/badge/language-Rust-orange)
+![Tests](https://img.shields.io/badge/offline_tests-27_passed-green)
+![Status](https://img.shields.io/badge/status-private_review-yellow)
+![Security](https://img.shields.io/badge/security-patch_pending-red)
 
-1. 解压到自己选择的普通目录，例如 `C:\Tools\x-rust-media`，不要放到系统目录。
-2. 从 https://rustup.rs/ 安装 Rust。Windows MSVC 工具链可能要求安装 Visual Studio C++ Build Tools（选择使用 C++ 的桌面开发）。安装后重新打开终端。
-3. 在资源管理器中启用显示文件扩展名。复制 `settings.example.json`，将副本改名为 `settings.json`。默认保存到项目下 `downloads` 文件夹，也可用正斜杠写入自己选择的目录，如 `D:/Media`。
-4. 双击 `build.bat`，等待本地测试和编译。首次需要联网下载 Rust 依赖；这不是访问 X。若失败，不要继续。
-5. 双击 `check.bat`，输入 `@example` 或 `https://x.com/example/status/123`（仅格式示例）。该模式只检查配置与输入，不访问 X，不下载文件，不验证登录。
+> **当前版本：V0.5.0 私有审查候选版**
+>
+> 已完成本地编译、19项自动化单元测试及8项EXE离线测试。
+> 实际联网功能、第三方授权及许可证尚未完成验证。
+> 当前存在已知依赖安全问题，计划在V0.5.1中处理。
+> 本版本不属于正式公开发行版。
 
-## 联网使用的前置条件
+---
 
-当前代码依赖原 xd 工具提供的网页请求模板，而非已确认授权的公开 API。X 的服务条款限制未经许可的自动抓取及非公开接口访问。只有确认获得相应授权、第三方代码许可，并完成安全审查后，才应配置联网功能。本审查包刻意不提供实际授权头；`api_template.example.json` 仅供结构审查，不能当作可用授权配置。实际本地模板须通过合规方式取得并命名为 `api_template.json`。不要将真实 Cookie、授权头或代理凭据提交到仓库、聊天或问题反馈。当前程序的本地配置包含明文凭据字段；需保护文件及设备访问权限。建议后续改为官方授权接口及系统凭据存储。
+## 1. 项目介绍
 
-## 获得授权后的操作设计（尚未验证）
+X Rust Media 是一个面向 Windows 用户的本地媒体下载与归档工具。
 
-双击 `run.bat`，按提示输入目标，逗号分隔。账号模式示例 `@example` 或 `名称@example`；指定 Post 模式示例 `https://x.com/example/status/123`；混合模式示例 `@example,https://x.com/example2/status/456`。示例不代表真实可访问内容。账号模式扫描媒体时间线；指定 Post 模式按 ID 获取详情并仅选择该条媒体。默认增量模式；同一保存目录可复用已有索引。不要同时运行两个使用相同目录的实例。
+项目旨在减少手动保存媒体文件、整理目录和识别重复文件所花费的时间，并通过批量处理、增量下载及本地数据库索引，提高媒体归档效率。
 
-程序先扫描统计，再下载；输出按账号归档，管理报告在保存目录下 `.x_rust_manager`，各账号目录含 `.xmedia_index.sqlite3`。这些记录可能含账号、推文 ID、文件名及使用习惯，不要上传。默认最多 500 页，连续 3 页无新增媒体停止；接口限制、删除内容、权限和限流均可能导致不完整。401/403/429 时停止新增 API 请求，不绕过限制。最高画质仅指平台可用版本；仅有 HLS 的视频不保证支持。
+本项目采用 AI 辅助开发，希望让没有专业编程背景的用户，也能够理解软件的功能、部署方式及基本工作原理。
 
-## 常见问题
+仅用于保存自己拥有权利或已获得授权的媒体内容。
 
-- 找不到 cargo：重新打开终端，确认 Rust 已安装。
-- 编译失败：检查 C++ 工具链和依赖下载；分享错误前删除本地路径、账号及凭据。
-- JSON 格式错误：检查双引号、逗号和文件扩展名。
-- 无法访问或模板错误：不要反复重试或规避限制，先检查授权及接口兼容性。
-- 文件不全：查看停止原因及报告；不能把接口末页等同于全部历史。
+## 2. 核心功能
 
-## 发布状态
+| 功能 | 说明 |
+|---|---|
+| 单账号任务 | 扫描指定账号可访问的历史媒体 |
+| 多账号任务 | 批量处理多个账号 |
+| 单条 Post 任务 | 仅处理指定 Post 自身的媒体 |
+| 多条 Post 任务 | 批量处理多个 Post 链接 |
+| 混合任务 | 同时输入账号和 Post 链接 |
+| 图片质量选择 | 选择平台提供的最高可用图片版本 |
+| 视频质量选择 | 选择平台提供的最高可用 MP4 版本 |
+| 增量下载 | 复用已有媒体索引，减少重复处理 |
+| 重复检测 | 结合媒体标识、文件名及 SHA-256 |
+| SQLite 索引 | 持久化管理本地媒体记录 |
+| 并发处理 | 支持账号及媒体下载并发 |
+| 运行报告 | 输出 CSV 和 JSON 格式的运行记录 |
+| 离线检查 | 无需访问 X 即可检查输入格式 |
 
-V0.4 为作者此前运行过的基线；V0.5 为未验证候选。本包仅完成静态脱敏准备，未通过编译、联网、依赖许可证或第三方来源审查。没有选择开源许可证；不要将此包描述为已开源或正式发布。仅下载自己有权保存的媒体，不传播他人受保护内容。
+以上为程序设计功能。实际联网下载效果尚未完成验证。
 
-参考： https://x.com/en/tos 、 https://help.x.com/en/rules-and-policies/x-automation 、 https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository
+最高可用质量不等于上传前的原始文件质量。
+
+## 3. 支持的输入方式
+
+以下均为格式示例，不代表真实可访问内容。
+
+### 单个账号
+
+    @example
+
+也可以指定本地显示名称：
+
+    Example@example
+
+### 多个账号
+
+    @example,@example2,@example3
+
+### 单条 Post
+
+    https://x.com/example/status/123
+
+### 多条 Post
+
+    https://x.com/example/status/123,https://x.com/example/status/456
+
+### 账号与 Post 混合输入
+
+    @example,https://x.com/example2/status/456
+
+多个目标之间使用英文逗号分隔。
+
+同一 Post 的重复链接会进行去重。
+
+## 4. 运行环境
+
+当前主要面向 Windows 64 位环境。
+
+需要：
+
+- Rust及Cargo
+- Windows MSVC编译工具链
+- Visual Studio C++ Build Tools（如本地环境缺少相关组件）
+- 足够的本地磁盘空间
+
+Rust安装地址：
+
+https://rustup.rs/
+
+当前版本已在 Rust 1.101.0 环境下完成本地构建。
+
+其他操作系统尚未进行兼容性验证。
+
+## 5. 快速开始
+
+本章节仅介绍本地构建及离线检查。
+
+### 第一步：获取项目
+
+从 GitHub 仓库下载源码 ZIP 文件。
+
+解压至自己选择的普通目录，例如：
+
+    C:\Tools\x-rust-media
+
+不要解压至 Windows 系统目录。
+
+### 第二步：安装 Rust
+
+访问：
+
+https://rustup.rs/
+
+按照提示完成安装。
+
+安装完成后，重新打开 PowerShell，执行：
+
+    rustc --version
+    cargo --version
+
+如果能够显示版本号，说明相关命令已经可用。
+
+### 第三步：创建本地配置
+
+在项目目录中找到：
+
+    settings.example.json
+
+复制该文件，将副本重命名为：
+
+    settings.json
+
+建议在 Windows 文件资源管理器中启用文件扩展名显示，避免误命名为 settings.json.json。
+
+离线测试期间，请保持 Cookie、代理及账号字段为空。
+
+### 第四步：编译程序
+
+双击：
+
+    build.bat
+
+程序将执行自动化测试，并在测试成功后构建 Release 版本。
+
+首次构建需要联网获取 Rust 依赖，但这不等同于访问 X。
+
+也可以在 PowerShell 中执行：
+
+    cargo test --locked
+    cargo build --release --locked
+
+构建成功后，EXE 位于：
+
+    target\release\x_rust_media.exe
+
+如构建失败，请先排查问题，不要继续运行。
+
+### 第五步：离线检查
+
+双击：
+
+    check.bat
+
+根据提示输入账号或 Post 链接。
+
+例如：
+
+    @example
+
+也可以在 PowerShell 中执行：
+
+    .\target\release\x_rust_media.exe --targets "@example" --check
+
+离线检查模式用于验证输入格式及配置解析。
+
+它不访问 X、不下载媒体，也不验证登录状态。
+
+## 6. 配置文件说明
+
+本地配置文件：
+
+    settings.json
+
+| 参数 | 作用 |
+|---|---|
+| cookie | 本地授权凭证字段，离线检查时保持为空 |
+| save_dir | 媒体保存目录 |
+| accounts | 默认任务目标 |
+| account_workers | 账号处理并发数 |
+| download_workers | 媒体下载并发数 |
+| mode | 运行模式 |
+| max_pages | 最大扫描页数 |
+| page_delay_ms | 页面请求间隔 |
+| download_attempts | 下载尝试次数 |
+| max_file_mb | 单文件大小限制 |
+| proxy | 本地代理配置 |
+| no_progress_pages | 连续无新增媒体的停止条件 |
+| show_skip_log | 是否显示跳过记录 |
+
+默认保存目录：
+
+    ./downloads
+
+也可以使用自己选择的目录，例如：
+
+    D:/Media
+
+Windows 路径建议使用正斜杠，避免 JSON 转义问题。
+
+请以项目中的 settings.example.json 为实际配置结构依据。
+
+## 7. 运行模式
+
+程序提供以下三种模式：
+
+| 模式 | 参数 |
+|---|---|
+| 完整模式 | full |
+| 增量模式 | incremental |
+| 快速模式 | fast |
+
+默认采用 incremental 增量模式。
+
+三种模式的实际联网表现及历史覆盖范围仍需进一步验证。
+
+## 8. 联网使用的前置条件
+
+当前代码依赖原 xd 工具提供的网页请求模板，而非已确认授权的公开 API。
+
+在使用联网功能前，必须确认：
+
+- 已获得适当的平台访问授权。
+- 已确认第三方代码及请求模板的使用许可。
+- 已完成必要的安全审查。
+- 对目标媒体拥有保存或使用权利。
+
+项目提供的 api_template.example.json 仅用于结构审查，不包含实际授权头，也不能作为可用的授权配置。
+
+当前本地配置包含明文凭据字段，应保护文件及设备访问权限。
+
+后续计划评估官方授权接口及系统凭据存储方案。
+
+在上述条件未满足之前，仅建议使用本地构建和离线检查功能。
+
+## 9. 媒体归档与文件管理
+
+程序设计为按账号归档媒体，并通过 SQLite 索引管理历史记录。
+
+目录结构示意：
+
+    downloads/
+    ├── 账号目录/
+    │   ├── 图片文件
+    │   ├── 视频文件
+    │   └── .xmedia_index.sqlite3
+    └── .x_rust_manager/
+        ├── report_时间戳.csv
+        ├── skip_details_时间戳.csv
+        └── performance_时间戳.json
+
+实际目录及文件名以程序运行结果为准。
+
+重复检测涉及：
+
+- Post ID及媒体序号
+- 媒体唯一标识
+- 本地文件名
+- SHA-256文件哈希
+- 持久化数据库索引
+
+不要随意删除历史索引数据库。
+
+不要同时运行两个使用相同保存目录的程序实例。
+
+不要打开来源不可信的 SQLite 数据库及其配套 WAL 文件。
+
+## 10. 运行报告
+
+程序设计为生成以下报告：
+
+| 文件 | 用途 |
+|---|---|
+| report_*.csv | 任务执行结果 |
+| skip_details_*.csv | 跳过及重复媒体记录 |
+| performance_*.json | 下载性能及运行统计 |
+
+报告可能包含账号、Post ID、文件名、本地目录及使用记录。
+
+请勿直接将真实运行报告上传至 GitHub 或公开分享。
+
+## 11. 测试与验证状态
+
+V0.5.0 已完成以下本地测试：
+
+| 检查项目 | 结果 |
+|---|---|
+| Cargo check | 通过 |
+| 自动化单元测试 | 19/19通过 |
+| EXE Release构建 | 通过 |
+| EXE离线输入测试 | 8/8通过 |
+| 配置隐私初步检查 | 通过 |
+| Cargo.lock敏感关键词检查 | 无匹配 |
+| Cargo Audit安全扫描 | 未通过 |
+| Cargo Deny安全公告检查 | 未通过 |
+| 实际联网下载测试 | 待验证 |
+| V0.4历史数据兼容性 | 待验证 |
+| 第三方许可证审查 | 待完成 |
+| 接口来源及授权审查 | 待完成 |
+
+合计27项自动化及EXE离线测试通过。
+
+测试通过不代表程序不存在安全问题，也不代表实际联网功能已经验证。
+
+当前构建存在未使用方法的 dead_code 编译警告，尚未处理。
+
+## 12. 已知安全问题
+
+### SQLite依赖安全漏洞
+
+当前依赖关系：
+
+    rusqlite 0.32.1
+    └── libsqlite3-sys 0.30.1
+
+安全公告：
+
+- RUSTSEC-2026-0459
+- CVE-2026-119375
+- CVSS 6.8
+
+涉及特定 SQLite 数据库及 WAL 文件组合可能导致的内存信息泄露。
+
+计划在 V0.5.1 中升级至包含修复的依赖版本。
+
+参考：
+
+https://rustsec.org/advisories/RUSTSEC-2026-0459
+
+### chrono停止维护
+
+当前版本：
+
+    chrono 0.4.46
+
+安全审查工具报告该依赖已停止维护。
+
+计划在 V0.5.1 中评估使用 Jiff 替代，并进行时间格式、时区及历史数据兼容性测试。
+
+参考：
+
+https://rustsec.org/advisories/RUSTSEC-2026-0543
+
+上述问题目前均未完成修复。
+
+## 13. 隐私与安全
+
+以下文件及信息不得提交至公开仓库：
+
+- settings.json
+- api_template.json
+- Cookie及授权凭证
+- 代理账号及密码
+- 实际下载的媒体文件
+- SQLite数据库及WAL文件
+- 真实运行日志及报告
+- 本地私人目录及个人信息
+
+项目提供 .gitignore 作为辅助保护措施。
+
+但 .gitignore 不能替代人工检查，也不会自动删除已经提交到 Git 历史中的敏感信息。
+
+通过 GitHub 网页手动上传文件时，仍需逐一确认上传内容。
+
+## 14. 常见问题
+
+### 找不到cargo命令
+
+确认已经安装 Rust，并重新打开终端。
+
+### 编译失败
+
+检查 Rust、C++ Build Tools 及依赖下载状态。
+
+分享错误信息前，请删除私人路径、账号及凭证。
+
+### JSON配置错误
+
+检查双引号、英文逗号及文件扩展名。
+
+### PowerShell读取中文源码时出现乱码
+
+Windows PowerShell 5.1 可尝试使用：
+
+    Get-Content .\src\main.rs -Encoding UTF8
+
+### 无法访问接口
+
+先确认授权、接口兼容性及平台状态。
+
+不要反复重试或尝试规避访问限制。
+
+### 下载文件不完整
+
+账号权限、接口限制、内容删除及扫描停止条件均可能影响结果。
+
+程序不保证完整历史覆盖。
+
+仅提供 HLS 的视频也不保证支持。
+
+## 15. 版本历史
+
+### V0.4
+
+作者此前实际运行过的版本基线。
+
+### V0.5.0
+
+当前私有审查候选版本。
+
+主要新增：
+
+- 指定 Post 链接输入
+- 多个 Post 链接输入
+- 账号与 Post 混合输入
+- 指定 Post 媒体范围控制
+- 对应的输入及媒体解析测试
+
+已完成本地编译及27项测试。
+
+尚未完成安全修复及联网验收。
+
+### V0.5.1（计划）
+
+安全修复候选版本，尚未发布。
+
+## 16. Roadmap
+
+- [x] 基础媒体归档功能
+- [x] 多目标任务输入
+- [x] 指定Post链接支持
+- [x] 混合输入支持
+- [x] 本地SQLite索引
+- [x] 自动化单元测试
+- [x] Windows Release构建
+- [x] 依赖版本锁定
+- [ ] SQLite依赖安全修复
+- [ ] chrono替代方案
+- [ ] 历史数据兼容性验证
+- [ ] 第三方来源及授权审查
+- [ ] 第三方许可证审查
+- [ ] 官方授权接口评估
+- [ ] 本地凭据安全存储
+- [ ] 实际联网功能验证
+- [ ] 正式公开发行
+
+## 17. License
+
+项目许可证尚未确定。
+
+当前项目仅供作者私有审查，不应视为已经开源或获得再分发授权。
+
+第三方代码及依赖的许可证需单独审查。
+
+## 18. Disclaimer
+
+本项目与 X Corp. 不存在官方关联。
+
+使用者应遵守适用法律、平台服务条款及相关知识产权规定。
+
+仅处理自己有权访问和保存的媒体内容。
+
+参考：
+
+- https://x.com/en/tos
+- https://help.x.com/en/rules-and-policies/x-automation
+
+---
+
+Built with Rust and AI-assisted development.
