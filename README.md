@@ -31,6 +31,15 @@ X Rust Media 是一个面向 Windows 用户的本地媒体下载与归档工具�
 
 仅用于保存自己拥有权利或已获得授权的媒体内容。
 
+### 获取与运行方式
+
+本项目提供两种使用方式，可根据自身情况选择：
+
+- **源码方式（Code）：** 进入 [源码仓库（Code）](https://github.com/corey102/x-media-downloader-rust)，点击 `Code` → `Download ZIP` 下载源码，解压后参照第5节完成环境安装、编译及运行检查。
+- **便携 EXE 方式（推荐新手）：** 进入 [V0.5.0 Release / Assets](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.5.0-private-review)，或直接 [下载 Windows x64 便携版 ZIP](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.5.0-private-review/X_Rust_Media_V0.5.0_windows-x64_review.zip)。完整解压后即可使用其中的 `x_rust_media.exe`，无须自行安装 Rust、Cargo 或编译工具链。首次使用建议双击 `Start_Offline_Check.bat` 进行离线检查。
+
+当前便携版为预发行审查版本，尚未完成联网功能及授权验证。下载后建议按照 Release 页面说明校验 SHA-256。
+
 ## 2. 核心功能
 
 | 功能 | 说明 |
