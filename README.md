@@ -14,7 +14,7 @@ A lightweight, beginner-friendly Rust tool for downloading and archiving media f
 
 ## V0.6.0 重大功能更新｜回复媒体补扫（评审版）
 
-**2027-01-02：** V0.6.0 的功能候选源码与详细文档已提交到独立评审分支。
+**2027-01-02：** V0.6.0 Windows x64 功能评审预发行版已发布：26 项 Rust 单元测试、Release 编译及 5 项 EXE 离线输入检查全部通过。
 
 - 新增按 Handle 补扫账号本人回复中直接附带的图片、视频及动图，并独立统计。
 - 新增默认配置 `"include_replies": true`、`--no-replies` 关闭选项、独立分页和合并去重。
@@ -23,7 +23,9 @@ A lightweight, beginner-friendly Rust tool for downloading and archiving media f
 
 **获取 V0.6.0：** [查看评审分支源码](https://github.com/corey102/x-media-downloader-rust/tree/v0.6.0-review) · [详细使用与升级指南](https://github.com/corey102/x-media-downloader-rust/blob/v0.6.0-review/README.md) · [版本更新日志](https://github.com/corey102/x-media-downloader-rust/blob/v0.6.0-review/CHANGELOG.md)
 
-**发行状态：** V0.6.0 尚待编译测试、实际联网验收及独立 EXE 构建；本项目默认分支仍为 V0.5.0。本次未修复现有依赖安全问题，不应视作正式生产发行版。已有 [V0.5.0 Release](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.5.0-private-review) 保留。
+**Windows x64 直接下载：** [便携版 ZIP（推荐）](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.6.0-review/X_Rust_Media_V0.6.0_windows-x64_review.zip) · [单独 EXE](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.6.0-review/x_rust_media.exe) · [SHA-256 校验](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.6.0-review/SHA256SUMS.txt) · [Release / Assets](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.6.0-review)。完整解压后先运行 `Start_Offline_Check.bat`，已编译 EXE 无需 Rust；在线使用仍需本地授权配置。单独 EXE 需搭配配置文件。
+
+**发行状态：** Windows 构建及离线测试已通过，详见 [构建记录](https://github.com/corey102/x-media-downloader-rust/actions/runs/53269307712)；真实 X 联网下载、第三方许可及已知依赖安全问题仍待处理。本次为预发行版，不是正式生产发行。默认分支仍为 V0.5.0，已有 [V0.5.0 Release](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.5.0-private-review) 保留。
 
 ---
 
