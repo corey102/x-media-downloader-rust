@@ -99,7 +99,8 @@ jobs:
             & .\x_rust_media.exe --check --no-replies --targets '@example,https://x.com/example/status/123'
             if ($LASTEXITCODE -ne 0) { throw 'Mixed target EXE check failed' }
             & .\x_rust_media.exe --check --targets 'not/a/valid/handle'
-            if ($LASTEXITCODE -eq 0) { throw 'Invalid target incorrectly accepted' }
+            if ($LASTEXITCODE -ne 1) { throw 'Invalid target did not return the expected failure code' }
+            $global:LASTEXITCODE = 0 # Expected negative test; do not fail the workflow step.
             if (Test-Path '.\downloads') { throw 'Offline checks unexpectedly wrote a downloads directory' }
           } finally { Pop-Location }
           $bytes = [System.IO.File]::ReadAllBytes($exe)
