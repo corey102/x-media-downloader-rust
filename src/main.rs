@@ -2,6 +2,7 @@ mod api;
 mod download;
 mod storage;
 mod scan;
+mod replies;
 
 use anyhow::{anyhow,bail,Context,Result};
 use api::{Api,ApiTemplates,Kind,Media,Page,Profile,PostRequest};
@@ -18,11 +19,12 @@ use storage::{Index,SkipReason,account_folder};
 struct Config{
     cookie:String,save_dir:String,accounts:String,account_workers:usize,download_workers:usize,
     mode:String,max_pages:usize,no_progress_pages:usize,page_delay_ms:u64,show_skip_log:bool,download_attempts:usize,max_file_mb:u64,proxy:String,
+    include_replies:bool,
 }
 impl Default for Config{
     fn default()->Self{Self{cookie:String::new(),save_dir:"./downloads".into(),accounts:String::new(),
         account_workers:2,download_workers:6,mode:"incremental".into(),max_pages:500,no_progress_pages:3,page_delay_ms:850,
-        download_attempts:3,max_file_mb:2048,proxy:String::new(),show_skip_log:true}}
+        download_attempts:3,max_file_mb:2048,proxy:String::new(),show_skip_log:true,include_replies:true}}
 }
 #[derive(Clone,Debug)]
 struct Account{label:Option<String>,handle:String}
@@ -77,7 +79,7 @@ fn load_config()->Result<Config>{
 }
 fn make_client(cfg:&Config,api:bool)->Result<Client>{
     let mut b=Client::builder().redirect(Policy::none()).connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(if api{60}else{900})).user_agent("XMediaLocal/0.5");
+        .timeout(Duration::from_secs(if api{60}else{900})).user_agent("XMediaLocal/0.6");
     if !cfg.proxy.trim().is_empty(){b=b.proxy(Proxy::all(&cfg.proxy).map_err(|_|anyhow!("代理配置格式错误"))?);}
     b.build().map_err(|_|anyhow!("无法初始化 HTTP 客户端"))
 }
@@ -106,6 +108,10 @@ struct Report {
     show_skip_log:bool,
     parse_errors:usize,scan_end_confirmed:bool,scan_seconds:f64,download_seconds:f64,
     stop_reason:String,download_status:String,
+    media_scan_end_confirmed:bool,
+    replies_requested:bool,replies_pages:usize,replies_scanned_posts:usize,replies_media_posts:usize,
+    replies_images:usize,replies_videos:usize,replies_added_images:usize,replies_added_videos:usize,
+    replies_scan_end_confirmed:bool,replies_status:String,
 }
 impl Report {
     fn new(a:&Account)->Self {
@@ -218,7 +224,7 @@ fn finalize_download(index:&mut Index,m:&Media,data:download::Downloaded)->Resul
     index.remember_downloaded(m,&local)?;
     Ok((None,local.name))
 }
-fn scan_work(work:Work,root:&Path,cfg:&Config,api:&Api,cancel:&AtomicBool,halt:&AtomicBool)->Plan {
+fn scan_work(work:Work,root:&Path,cfg:&Config,api:&Api,reply_api:Option<&replies::RepliesApi>,cancel:&AtomicBool,halt:&AtomicBool)->Plan {
     use scan::{End,Inventory,Pagination};
     let start=Instant::now();
     let Work{account:a,full,profile:resolved_profile,posts,detail_seconds}=work;
@@ -227,6 +233,8 @@ fn scan_work(work:Work,root:&Path,cfg:&Config,api:&Api,cancel:&AtomicBool,halt:&
     plan.report.task_mode=(if full{if posts.is_empty(){"account"}else{"mixed"}}else{"post"}).into();
     plan.report.requested_post_ids=posts.iter().map(|(id,_)|id.as_str()).collect::<Vec<_>>().join(";");
     plan.report.detail_requests=posts.len();
+    plan.report.replies_requested=full&&cfg.include_replies;
+    plan.report.replies_status=(if !full{"不适用于单条推文"}else if !cfg.include_replies{"已关闭"}else{"尚未扫描"}).into();
     let outcome=(||->Result<()> {
         let rep=&mut plan.report;
         if cancel.load(Ordering::Relaxed)||halt.load(Ordering::Relaxed){bail!("任务停止；此账号未扫描")}
@@ -280,11 +288,65 @@ fn scan_work(work:Work,root:&Path,cfg:&Config,api:&Api,cancel:&AtomicBool,halt:&
             rep.scan_end_confirmed=true;
             rep.stop_reason="已读取指定推文详情；没有扫描账号其他历史内容".into();
         }
+        rep.media_scan_end_confirmed=full&&rep.scan_end_confirmed;
+        let mut reply_inventory=Inventory::default();
+        if full&&cfg.include_replies {
+            rep.replies_status=if let Some(reply_api)=reply_api {
+                let mut pagination=replies::ReplyPagination::new(cfg.max_pages);
+                let mut cursor:Option<String>=None;
+                let mut errors=0usize;
+                loop {
+                    if cancel.load(Ordering::Relaxed)||halt.load(Ordering::Relaxed) {
+                        break "补扫中断，未确认末页".into();
+                    }
+                    let page=match reply_api.page(&profile,cursor.as_deref()) {
+                        Ok(p)=>p,Err(e)=>break e.to_string(),
+                    };
+                    let next=page.cursor.clone();let terminal=page.terminal;
+                    errors+=page.parse_errors;rep.parse_errors+=page.parse_errors;
+                    let (images,videos)=reply_inventory.add(page);
+                    let decision=pagination.observe(terminal,next.as_deref());
+                    rep.replies_pages=pagination.pages;
+                    println!("[回复补扫] {} 第{}页 | 新图 {} 新视频 {} | 累计检查推文 {} | 含回复媒体推文 {}",
+                        rep.handle,rep.replies_pages,images,videos,reply_inventory.posts(),reply_inventory.media_posts());
+                    match decision {
+                        End::Terminal=>{
+                            rep.replies_scan_end_confirmed=errors==0;
+                            break (if errors==0{"已达接口可见范围末页（不保证全部历史）"}else{"已达末页，但存在解析异常"}).into()
+                        }
+                        End::RepeatedCursor=>break "回复游标重复，末页未确认".into(),
+                        End::PageLimit=>break "回复扫描达到安全页数上限，末页未确认".into(),
+                        End::NoProgress=>break "回复扫描未确认末页".into(),
+                        End::Continue=>{}
+                    }
+                    cursor=next;
+                    thread::sleep(Duration::from_millis(cfg.page_delay_ms));
+                }
+            } else {"缺少授权 X_MEDIA_API_TOKEN；回复未补扫".into()};
+            rep.replies_scanned_posts=reply_inventory.posts();
+            rep.replies_media_posts=reply_inventory.media_posts();
+            rep.replies_images=reply_inventory.images;rep.replies_videos=reply_inventory.videos;
+            rep.scan_end_confirmed=rep.media_scan_end_confirmed&&rep.replies_scan_end_confirmed;
+            rep.stop_reason=format!("{}；回复补扫：{}",rep.stop_reason,rep.replies_status);
+        }
         // Direct detail media are preferred; account scan is independent of the
         // explicit links so they cannot prematurely trigger its stagnant-page guard.
         let mut combined=Inventory::default();
         for (_,page) in posts{rep.parse_errors+=page.parse_errors;combined.add(page);}
         combined.add(inventory.into_page());
+        let (images,videos,conflicts)=combined.merge_replies(reply_inventory.into_page());
+        if conflicts>0 {
+            rep.parse_errors+=conflicts;
+            rep.replies_scan_end_confirmed=false;
+            rep.scan_end_confirmed=false;
+            rep.replies_status=format!("{}；{} 个媒体位置冲突，需人工核查",rep.replies_status,conflicts);
+            rep.stop_reason=format!("{}；存在回复媒体位置冲突",rep.stop_reason);
+        }
+        rep.replies_added_images=images;rep.replies_added_videos=videos;
+        if rep.replies_requested {
+            println!("[回复汇总] {} | 检查推文 {} | 回复媒体图 {} 视频 {} | 相对原清单新增图 {} 视频 {} | {}",
+                rep.handle,rep.replies_scanned_posts,rep.replies_images,rep.replies_videos,images,videos,rep.replies_status);
+        }
         let inventory=combined;
         rep.scanned_posts=inventory.posts();rep.media_posts=inventory.media_posts();
         rep.found_images=inventory.images;rep.found_videos=inventory.videos;
@@ -424,7 +486,7 @@ fn save_report(root:&Path,mut reports:Vec<Report>,metrics:&Metrics,elapsed:f64,d
     reports.sort_by(|a,b|a.handle.cmp(&b.handle));
     for r in &reports {
         let mut row=r.clone();
-        row.handle=safe_csv(&row.handle);row.label=safe_csv(&row.label);row.folder=safe_csv(&row.folder);row.stop_reason=safe_csv(&row.stop_reason);row.download_status=safe_csv(&row.download_status);
+        row.handle=safe_csv(&row.handle);row.label=safe_csv(&row.label);row.folder=safe_csv(&row.folder);row.stop_reason=safe_csv(&row.stop_reason);row.download_status=safe_csv(&row.download_status);row.replies_status=safe_csv(&row.replies_status);
         writer.serialize(row)?;
     }
     writer.flush()?;
@@ -455,7 +517,8 @@ fn main_inner()->Result<()>{
             "--incremental"=>cfg.mode="incremental".into(),
             "--fast"=>cfg.mode="fast".into(),
             "--check"=>check=true,
-            "--help"|"-h"=>{println!("x_rust_media [--targets \"cat@test1,https://x.com/test2/status/123\"] [--dir D:/PIC] [--full|--incremental|--fast] [--check]");return Ok(())}
+            "--no-replies"=>cfg.include_replies=false,
+            "--help"|"-h"=>{println!("x_rust_media [--targets \"cat@test1,https://x.com/test2/status/123\"] [--dir D:/PIC] [--full|--incremental|--fast] [--no-replies] [--check]");return Ok(())}
             _=>bail!("未知参数：{arg}"),
         }
     }
@@ -465,16 +528,25 @@ fn main_inner()->Result<()>{
     };
     let (accounts,posts)=parse_inputs(&text)?;
     let root=PathBuf::from(&cfg.save_dir);
-    println!("X Rust Media V0.5 | 保存目录 {} | 账号 {} | 指定推文 {} | 账号并发 {} | 下载并发 {} | 模式 {}",
+    println!("X Rust Media V0.6.0 | 保存目录 {} | 账号 {} | 指定推文 {} | 账号并发 {} | 下载并发 {} | 模式 {}",
         root.display(),accounts.len(),posts.len(),cfg.account_workers,cfg.download_workers,cfg.mode);
+    println!("回复补扫：{}",if cfg.include_replies{"开启（需授权 API Token）"}else{"关闭"});
     if check{
         for a in &accounts{println!("{}@{}",a.label.as_deref().unwrap_or("[自动显示名]"),a.handle);}
         for p in &posts{println!("指定推文 {} | 链接作者 {}",p.id,p.handle.as_deref().unwrap_or("待确认"));}
         println!("配置检查完成；没有网络请求，也未写入媒体。");return Ok(())
     }
-    if cfg.mode=="fast"{println!("V0.5 不再提前跳过旧分页；fast 按全扫描处理。");}
+    if cfg.mode=="fast"{println!("V0.6 不再提前跳过旧分页；fast 按全扫描处理。");}
     println!("分页安全上限 {}；连续无新增媒体 {} 页即停止。",cfg.max_pages,cfg.no_progress_pages);
-    let templates:ApiTemplates=serde_json::from_str(&fs::read_to_string("api_template.json").context("缺少经授权的本地 API 模板")?)?;
+    let templates:ApiTemplates=serde_json::from_str(
+        &fs::read_to_string("api_template.json").context("需要本地已授权的 api_template.json；发行包不包含真实凭据")?
+    ).context("api_template.json 格式无效")?;
+    let reply_api=if cfg.include_replies&&!accounts.is_empty() {
+        match env::var("X_MEDIA_API_TOKEN") {
+            Ok(token) if !token.trim().is_empty()=>Some(Arc::new(replies::RepliesApi::new(make_client(&cfg,true)?,token.trim().to_owned()))),
+            _=>{println!("未配置 X_MEDIA_API_TOKEN：原媒体扫描可继续，回复补扫将报告未执行。");None}
+        }
+    }else{None};
     let cancel=Arc::new(AtomicBool::new(false));let halt=Arc::new(AtomicBool::new(false));
     let signal=cancel.clone();ctrlc::set_handler(move||{signal.store(true,Ordering::Relaxed);eprintln!("收到停止请求，正在清理未完成下载…");})?;
     let api=Arc::new(Api::new(make_client(&cfg,true)?,cfg.cookie.trim(),templates,halt.clone())?);
@@ -493,10 +565,10 @@ fn main_inner()->Result<()>{
     thread::scope(|scope|{
         for _ in 0..cfg.account_workers {
             let (q,p,api,stop,halt)=(queue.clone(),plans.clone(),api.clone(),cancel.clone(),halt.clone());
-            let root=&root;let cfg=&cfg;
+            let root=&root;let cfg=&cfg;let reply_api=reply_api.clone();
             scope.spawn(move||loop {
                 let Some(a)=q.lock().unwrap().pop_front() else{break};
-                let plan=scan_work(a,root,cfg,&api,&stop,&halt);
+                let plan=scan_work(a,root,cfg,&api,reply_api.as_deref(),&stop,&halt);
                 p.lock().unwrap().push(plan);
             });
         }

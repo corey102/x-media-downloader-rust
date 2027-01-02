@@ -34,6 +34,28 @@ impl Inventory {
         self.videos+=videos;
         (images,videos)
     }
+    // Merge reply results into the existing post/position index. If both sources
+    // identify an occupied position with different known assets, retain the old
+    // mapping and flag the conflict instead of incorrectly skipping/renaming it.
+    pub fn merge_replies(&mut self, mut page:Page)->(usize,usize,usize) {
+        let known:HashMap<(String,String),usize>=self.items.iter()
+            .filter(|m|m.url.is_some()).map(|m|((m.id.clone(),m.asset.clone()),m.pos)).collect();
+        let mut conflicts=0;
+        page.items.retain(|m|{
+            if let Some(&i)=self.seen_media.get(&m.key()) {
+                let old=&self.items[i];
+                if old.kind!=m.kind || (old.url.is_some()&&m.url.is_some()&&old.asset!=m.asset) {
+                    conflicts+=1;return false;
+                }
+            }
+            if m.url.is_some() && known.get(&(m.id.clone(),m.asset.clone())).map(|&p|p!=m.pos).unwrap_or(false) {
+                conflicts+=1;return false;
+            }
+            true
+        });
+        let (images,videos)=self.add(page);
+        (images,videos,conflicts)
+    }
     pub fn into_page(self)->Page{
         Page{items:self.items,post_ids:self.seen_posts,media_post_ids:self.seen_media_posts,..Page::default()}
     }
@@ -138,6 +160,18 @@ mod tests {
     fn zero_media_empty_cursor_ends() {
         let mut p=Pagination::new(500,3);
         assert_eq!(p.observe(0,false,None),End::Terminal);
+    }
+    #[test]
+    fn reply_merge_flags_conflicting_asset_at_existing_position(){
+        let mut first=sample_page("old");
+        let mut second=sample_page("new");
+        first.items[0].url=Some("https://pbs.twimg.com/media/old.jpg".into());
+        second.items[0].url=Some("https://pbs.twimg.com/media/new.jpg".into());
+        second.items[0].asset="different".into();
+        let mut inv=Inventory::default();
+        inv.add(first);
+        assert_eq!(inv.merge_replies(second),(0,0,1));
+        assert_eq!(inv.items[0].asset,"asset_0");
     }
     #[test]
     fn merged_detail_and_account_media_do_not_double_count_and_can_fill_missing_url(){
