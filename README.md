@@ -5,16 +5,16 @@
 
 A lightweight, beginner-friendly Rust tool for downloading and archiving media from X (Twitter), with batch processing and duplicate detection.
 
-![Version](https://img.shields.io/badge/version-0.5.0-blue)
+![Version](https://img.shields.io/badge/version-0.6.0--review-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
-![Tests](https://img.shields.io/badge/offline_tests-27_passed-green)
+![Tests](https://img.shields.io/badge/v0.6_tests-pending-yellow)
 ![Status](https://img.shields.io/badge/status-private_review-yellow)
 ![Security](https://img.shields.io/badge/security-patch_pending-red)
 
-> **当前版本：V0.5.0 私有审查候选版**
+> **V0.6.0 回复媒体补扫 · 功能评审候选版（未正式发行）**
 >
-> 已完成本地编译、19项自动化单元测试及8项EXE离线测试。
+> V0.5.0 曾完成本地编译及27项离线测试；V0.6.0 尚待独立编译、Windows 构建及实网验收。回复补扫需授权的 X 官方 API Token。
 > 实际联网功能、第三方授权及许可证尚未完成验证。
 > 当前存在已知依赖安全问题，计划在V0.5.1中处理。
 > 本版本不属于正式公开发行版。
@@ -35,16 +35,18 @@ X Rust Media 是一个面向 Windows 用户的本地媒体下载与归档工具�
 
 本项目提供两种使用方式，可根据自身情况选择：
 
-- **源码方式（Code）：** 进入 [源码仓库（Code）](https://github.com/corey102/x-media-downloader-rust)，点击 `Code` → `Download ZIP` 下载源码，解压后参照第5节完成环境安装、编译及运行检查。
+- **源码方式（Code）：** 进入 [V0.6.0 评审分支（Code）](https://github.com/corey102/x-media-downloader-rust/tree/v0.6.0-review)，切换到 v0.6.0-review 后点击 `Code` → `Download ZIP` 下载源码，解压后参照第5节完成环境安装、编译及运行检查。
 - **便携 EXE 方式（推荐新手）：** 进入 [V0.5.0 Release / Assets](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.5.0-private-review)，或直接 [下载 Windows x64 便携版 ZIP](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.5.0-private-review/X_Rust_Media_V0.5.0_windows-x64_review.zip)。完整解压后即可使用其中的 `x_rust_media.exe`，无须自行安装 Rust、Cargo 或编译工具链。首次使用建议双击 `Start_Offline_Check.bat` 进行离线检查。
 
-当前便携版为预发行审查版本，尚未完成联网功能及授权验证。下载后建议按照 Release 页面说明校验 SHA-256。
+现有便携 EXE 为 **V0.5.0**，不含回复补扫功能；V0.6.0 目前仅为评审源码。请在 [Releases](https://github.com/corey102/x-media-downloader-rust/releases) 查看后续构建状态。现有便携版尚未完成联网及授权验证，下载后建议校验 SHA-256。
 
 ## 2. 核心功能
 
 | 功能 | 说明 |
 |---|---|
 | 单账号任务 | 扫描指定账号可访问的历史媒体 |
+| 回复媒体补扫（候选功能） | 使用授权官方 X API 扫描本人回复中直接附带的图、视频和动图 |
+| 独立补扫分页 | 空页及纯文字回复不停扫、重复游标及页数上限终止，单独统计、合并去重 |
 | 多账号任务 | 批量处理多个账号 |
 | 单条 Post 任务 | 仅处理指定 Post 自身的媒体 |
 | 多条 Post 任务 | 批量处理多个 Post 链接 |
@@ -109,7 +111,7 @@ Rust安装地址：
 
 https://rustup.rs/
 
-当前版本已在 Rust 1.101.0 环境下完成本地构建。
+V0.5.0 曾在 Rust 1.101.0 环境下完成本地构建；V0.6.0 尚待编译验证。
 
 其他操作系统尚未进行兼容性验证。
 
@@ -218,6 +220,7 @@ https://rustup.rs/
 | proxy | 本地代理配置 |
 | no_progress_pages | 连续无新增媒体的停止条件 |
 | show_skip_log | 是否显示跳过记录 |
+| include_replies | V0.6.0 默认 true，授权条件满足时按 Handle 补扫回复；false 仅原媒体扫描 |
 
 默认保存目录：
 
@@ -233,7 +236,7 @@ Windows 路径建议使用正斜杠，避免 JSON 转义问题。
 
 ### 6.1 Cookie配置指南
 
-**第一步：** 使用 Chrome 或 Edge 浏览器打开 https://x.com/，登录自己的 X 账号。
+**第一步：** 使用 Chrome 或 Edge 浏览器打开 [X 网页版](https://x.com/)，登录自己的 X 账号。
 
 **第二步：** 按 `F12` 打开浏览器开发者工具。`auth_token` 和 `ct0` 属于敏感会话凭证，请勿公开分享或截图泄露。
 
@@ -243,9 +246,23 @@ Windows 路径建议使用正斜杠，避免 JSON 转义问题。
 "cookie": "auth_token=; ct0=;",
 ```
 
-保存配置文件即可。当前 V0.5.0 进行离线测试时请保持原字段为空。
+保存配置文件即可。离线测试时请保持原字段为空。
 
 **注意：** 请勿将包含真实 Cookie 的配置文件上传至 GitHub。
+
+### 6.2 回复补扫（V0.6.0）
+
+默认开启：`"include_replies": true`。按 Handle 运行时，先执行原媒体扫描，再调用独立授权的官方用户帖子接口，检查本人回复直接附带的媒体。不会展开对方原帖、引用或转发内容，单条 Post 输入不触发账号补扫。
+
+需在本地设置有权使用的 X 官方 API Token（环境变量 `X_MEDIA_API_TOKEN`），原 Cookie 与本地授权模板仍用于原有扫描；Token 不发送给媒体 CDN。请勿把真实凭据分享到代码、截图或日志。授权、费用和历史可用范围由 X 决定，详见 [官方文档](https://docs.x.com/x-api/users/get-posts)。没有 Token 时，原扫描按授权条件运行，并明确报告回复未补扫；可设 false 或执行 `run.bat --no-replies` 关闭。
+
+### 6.3 从 V0.5.0 升级
+
+1. 下载 V0.6.0 评审分支源码并解压至新目录，保留旧版作为回滚备份。
+2. 复制自己已授权的旧版 `settings.json`、`api_template.json` 至新目录；原 `save_dir`、已下载媒体及 SQLite 索引保持不变。旧配置缺少 `include_replies` 默认开启。
+3. 双击 `build.bat`，测试通过后生成 EXE；再双击 `check.bat` 进行离线检查。
+4. 在第8节条件满足后配置本地授权 API Token，运行 `run.bat`，输入 Handle，检查补扫统计。
+5. 使用有权保存的测试内容验证图片和视频回复、重复运行及去重情况，再扩大任务范围。备份原数据和索引，不要同时运行两个使用相同保存目录的程序。
 
 ## 7. 运行模式
 
@@ -263,7 +280,7 @@ Windows 路径建议使用正斜杠，避免 JSON 转义问题。
 
 ## 8. 联网使用的前置条件
 
-当前代码依赖原 xd 工具提供的网页请求模板，而非已确认授权的公开 API。
+原扫描依赖本地授权的网页请求模板，仍须确认平台授权及第三方许可。V0.6.0 回复补扫额外接入授权官方用户帖子 API，待实网验证。
 
 在使用联网功能前，必须确认：
 
@@ -276,7 +293,7 @@ Windows 路径建议使用正斜杠，避免 JSON 转义问题。
 
 当前本地配置包含明文凭据字段，应保护文件及设备访问权限。
 
-后续计划评估官方授权接口及系统凭据存储方案。
+后续计划完成官方接口验证及系统凭据存储方案。
 
 在上述条件未满足之前，仅建议使用本地构建和离线检查功能。
 
@@ -326,7 +343,23 @@ Windows 路径建议使用正斜杠，避免 JSON 转义问题。
 
 请勿直接将真实运行报告上传至 GitHub 或公开分享。
 
+### 回复补扫独立统计（V0.6.0）
+
+| 字段 | 含义 |
+|---|---|
+| media_scan_end_confirmed | 原媒体扫描是否确认末页 |
+| replies_requested / replies_pages | 是否请求补扫 / 已读取页数 |
+| replies_scanned_posts / replies_media_posts | 实际检查的去重推文数 / 含媒体的本人回复数 |
+| replies_images / replies_videos | 补扫解析出的媒体数 |
+| replies_added_images / replies_added_videos | 合并后新增媒体引用数，不等同新增文件数 |
+| replies_scan_end_confirmed / replies_status | 补扫末页是否确认 / 结束原因 |
+| scan_end_confirmed | 所请求扫描均确认接口末页，不保证账号全部历史 |
+
+连续纯文字回复或有下一页令牌的空页不会停止补扫；重复游标、页数上限、授权失败或部分数据均会提示不完整。
+
 ## 11. 测试与验证状态
+
+**V0.6.0：** 新增本人回复归属、媒体质量、空页、重复游标、页数上限、异常分页及跨来源冲突的回归测试。新版本尚未完成 Cargo 编译、Windows EXE 构建及联网验证；历史测试结果不代表本版本已通过。
 
 V0.5.0 已完成以下本地测试：
 
@@ -453,7 +486,7 @@ Windows PowerShell 5.1 可尝试使用：
 
 ### V0.5.0
 
-当前私有审查候选版本。
+历史审查候选版本。
 
 主要新增：
 
@@ -471,6 +504,10 @@ Windows PowerShell 5.1 可尝试使用：
 
 安全修复候选版本，尚未发布。
 
+### V0.6.0（功能评审候选版）
+
+新增回复媒体补扫、独立分页、统计和去重合并。需独立授权的 API Token，未完成编译和联网验收。V0.5.1 计划的依赖安全修复不包含在本次功能更新中。
+
 ## 16. Roadmap
 
 - [x] 基础媒体归档功能
@@ -486,7 +523,8 @@ Windows PowerShell 5.1 可尝试使用：
 - [ ] 历史数据兼容性验证
 - [ ] 第三方来源及授权审查
 - [ ] 第三方许可证审查
-- [ ] 官方授权接口评估
+- [x] 官方回复补扫接口候选源码
+- [ ] 官方接口授权、数据结构及在线验收
 - [ ] 本地凭据安全存储
 - [ ] 实际联网功能验证
 - [ ] 正式公开发行

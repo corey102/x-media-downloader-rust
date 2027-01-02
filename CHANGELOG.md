@@ -25,6 +25,16 @@
 
 以上内容尚未实现，不属于当前版本的已完成功能。
 
+## [0.6.0] - 2027-01-02
+
+Status: Functional Review Candidate / 功能评审候选版
+
+- 新增本人回复媒体补扫、独立分页、统计和合并去重。
+- 默认 include_replies: true，可用 --no-replies 关闭。
+- 需授权官方 X API Token；缺少 Token 时明确报告回复未补扫。
+- 新增离线回归测试、配置与升级指南。
+- 未完成编译、Windows EXE 构建及实网验收；既有依赖安全问题尚未修复。
+
 ## [0.5.0] - 2026-12-30
 
 Status: Private Review Candidate

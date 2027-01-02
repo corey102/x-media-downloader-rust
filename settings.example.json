@@ -11,5 +11,6 @@
   "max_file_mb": 2048,
   "proxy": "",
   "no_progress_pages": 3,
-  "show_skip_log": true
+  "show_skip_log": true,
+  "include_replies": true
 }

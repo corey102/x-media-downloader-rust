@@ -10,14 +10,14 @@ if errorlevel 1 (
     exit /b 1
 )
 echo [1/2] Running local Rust tests...
-cargo test
+cargo test --locked
 if errorlevel 1 (
     echo Tests or compilation failed. Copy the error text, not settings.json.
     pause
     exit /b 1
 )
 echo [2/2] Compiling release executable...
-cargo build --release
+cargo build --release --locked
 if errorlevel 1 (
     echo Build failed. Check the Rust compiler, C++ build tools, and network access to crates.io.
     pause
