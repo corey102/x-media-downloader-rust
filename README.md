@@ -8,16 +8,16 @@ A lightweight, beginner-friendly Rust tool for downloading and archiving media f
 ![Version](https://img.shields.io/badge/version-0.6.0--review-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
-![Tests](https://img.shields.io/badge/v0.6_tests-pending-yellow)
+![Tests](https://img.shields.io/badge/v0.6_offline_tests-31_passed-green)
 ![Status](https://img.shields.io/badge/status-private_review-yellow)
 ![Security](https://img.shields.io/badge/security-patch_pending-red)
 
-> **V0.6.0 回复媒体补扫 · 功能评审候选版（未正式发行）**
+> **V0.6.0 回复媒体补扫 · Windows x64 功能评审预发行版**
 >
-> V0.5.0 曾完成本地编译及27项离线测试；V0.6.0 尚待独立编译、Windows 构建及实网验收。回复补扫需授权的 X 官方 API Token。
+> V0.6.0 通过 Windows x64 锁定依赖编译、26 项 Rust 单元测试及 5 项 EXE 离线检查（[构建记录](https://github.com/corey102/x-media-downloader-rust/actions/runs/53269307712)）。回复补扫需授权的 X 官方 API Token；实网验收待完成。
 > 实际联网功能、第三方授权及许可证尚未完成验证。
 > 当前存在已知依赖安全问题，计划在V0.5.1中处理。
-> 本版本不属于正式公开发行版。
+> 本版本属于公开预发行评审版，不是正式生产发行版。
 
 ---
 
@@ -36,9 +36,9 @@ X Rust Media 是一个面向 Windows 用户的本地媒体下载与归档工具�
 本项目提供两种使用方式，可根据自身情况选择：
 
 - **源码方式（Code）：** 进入 [V0.6.0 评审分支（Code）](https://github.com/corey102/x-media-downloader-rust/tree/v0.6.0-review)，切换到 v0.6.0-review 后点击 `Code` → `Download ZIP` 下载源码，解压后参照第5节完成环境安装、编译及运行检查。
-- **便携 EXE 方式（推荐新手）：** 进入 [V0.5.0 Release / Assets](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.5.0-private-review)，或直接 [下载 Windows x64 便携版 ZIP](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.5.0-private-review/X_Rust_Media_V0.5.0_windows-x64_review.zip)。完整解压后即可使用其中的 `x_rust_media.exe`，无须自行安装 Rust、Cargo 或编译工具链。首次使用建议双击 `Start_Offline_Check.bat` 进行离线检查。
+- **便携 EXE 方式（推荐新手）：** 打开 [V0.6.0 Release / Assets](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.6.0-review)，或直接 [下载 Windows x64 便携版 ZIP](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.6.0-review/X_Rust_Media_V0.6.0_windows-x64_review.zip)。完整解压后，双击 `Start_Offline_Check.bat` 检查输入及配置，再按照第6、8节准备经授权的本地配置后运行 `Start_Download.bat`。无需安装 Rust 或再次编译。另提供 [单独 EXE](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.6.0-review/x_rust_media.exe)（须搭配本地配置文件）和 [SHA-256 校验清单](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.6.0-review/SHA256SUMS.txt)。
 
-现有便携 EXE 为 **V0.5.0**，不含回复补扫功能；V0.6.0 目前仅为评审源码。请在 [Releases](https://github.com/corey102/x-media-downloader-rust/releases) 查看后续构建状态。现有便携版尚未完成联网及授权验证，下载后建议校验 SHA-256。
+V0.6.0 便携版已发布；V0.5.0 历史版本仍保留。新版本通过 Windows x64 编译及离线测试，实际联网与授权验证仍待完成。下载后建议通过 PowerShell 的 `Get-FileHash -Algorithm SHA256` 与校验清单比对。
 
 ## 2. 核心功能
 
@@ -111,7 +111,7 @@ Rust安装地址：
 
 https://rustup.rs/
 
-V0.5.0 曾在 Rust 1.101.0 环境下完成本地构建；V0.6.0 尚待编译验证。
+V0.6.0 已在 GitHub Actions Windows x64 (MSVC) 环境以锁定依赖通过编译；源码方式需 Rust/Cargo，便携 EXE 方式不需要。
 
 其他操作系统尚未进行兼容性验证。
 
@@ -254,14 +254,14 @@ Windows 路径建议使用正斜杠，避免 JSON 转义问题。
 
 默认开启：`"include_replies": true`。按 Handle 运行时，先执行原媒体扫描，再调用独立授权的官方用户帖子接口，检查本人回复直接附带的媒体。不会展开对方原帖、引用或转发内容，单条 Post 输入不触发账号补扫。
 
-需在本地设置有权使用的 X 官方 API Token（环境变量 `X_MEDIA_API_TOKEN`），原 Cookie 与本地授权模板仍用于原有扫描；Token 不发送给媒体 CDN。请勿把真实凭据分享到代码、截图或日志。授权、费用和历史可用范围由 X 决定，详见 [官方文档](https://docs.x.com/x-api/users/get-posts)。没有 Token 时，原扫描按授权条件运行，并明确报告回复未补扫；可设 false 或执行 `run.bat --no-replies` 关闭。
+需在本地设置有权使用的 X 官方 API Token（环境变量 `X_MEDIA_API_TOKEN`），原 Cookie 与本地授权模板仍用于原有扫描；Token 不发送给媒体 CDN。请勿把真实凭据分享到代码、截图或日志。授权、费用和历史可用范围由 X 决定，详见 [官方文档](https://docs.x.com/x-api/users/get-posts)。没有 Token 时，原扫描按授权条件运行，并明确报告回复未补扫；可设 false，或执行 `Start_Download.bat --no-replies`（便携版）/ `run.bat --no-replies`（源码版）关闭。
 
 ### 6.3 从 V0.5.0 升级
 
-1. 下载 V0.6.0 评审分支源码并解压至新目录，保留旧版作为回滚备份。
+1. 下载 [V0.6.0 便携 ZIP](https://github.com/corey102/x-media-downloader-rust/releases/download/v0.6.0-review/X_Rust_Media_V0.6.0_windows-x64_review.zip) 或评审分支源码，解压至新目录，保留旧版作为回滚备份。
 2. 复制自己已授权的旧版 `settings.json`、`api_template.json` 至新目录；原 `save_dir`、已下载媒体及 SQLite 索引保持不变。旧配置缺少 `include_replies` 默认开启。
-3. 双击 `build.bat`，测试通过后生成 EXE；再双击 `check.bat` 进行离线检查。
-4. 在第8节条件满足后配置本地授权 API Token，运行 `run.bat`，输入 Handle，检查补扫统计。
+3. 便携版双击 `Start_Offline_Check.bat`；源码版双击 `build.bat`，测试通过后生成 EXE，再双击 `check.bat`。
+4. 在第8节条件满足后配置本地授权 API Token，便携版运行 `Start_Download.bat`，源码版运行 `run.bat`，输入 Handle，检查补扫统计。
 5. 使用有权保存的测试内容验证图片和视频回复、重复运行及去重情况，再扩大任务范围。备份原数据和索引，不要同时运行两个使用相同保存目录的程序。
 
 ## 7. 运行模式
@@ -359,7 +359,7 @@ Windows 路径建议使用正斜杠，避免 JSON 转义问题。
 
 ## 11. 测试与验证状态
 
-**V0.6.0：** 新增本人回复归属、媒体质量、空页、重复游标、页数上限、异常分页及跨来源冲突的回归测试。新版本尚未完成 Cargo 编译、Windows EXE 构建及联网验证；历史测试结果不代表本版本已通过。
+**V0.6.0：** 新增本人回复归属、媒体质量、空页、重复游标、页数上限、异常分页及跨来源冲突的回归测试。本版本通过 26 项 Rust 单元测试、Windows x64 Release 构建和 5 项 EXE 离线输入检查（[构建记录](https://github.com/corey102/x-media-downloader-rust/actions/runs/53269307712)）；实际联网验证及安全修复仍待完成。下面的 V0.5.0 测试为历史记录。
 
 V0.5.0 已完成以下本地测试：
 
@@ -506,7 +506,7 @@ Windows PowerShell 5.1 可尝试使用：
 
 ### V0.6.0（功能评审候选版）
 
-新增回复媒体补扫、独立分页、统计和去重合并。需独立授权的 API Token，未完成编译和联网验收。V0.5.1 计划的依赖安全修复不包含在本次功能更新中。
+新增回复媒体补扫、独立分页、统计和去重合并。需独立授权的 API Token；已通过 Windows 编译及离线验收、发布预发行便携版，未完成联网验收。V0.5.1 计划的依赖安全修复不包含在本次功能更新中。
 
 ## 16. Roadmap
 
