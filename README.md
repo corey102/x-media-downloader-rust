@@ -12,7 +12,22 @@ A lightweight, beginner-friendly Rust tool for downloading and archiving media f
 ![Status](https://img.shields.io/badge/status-private_review-yellow)
 ![Security](https://img.shields.io/badge/security-patch_pending-red)
 
-> **当前版本：V0.5.0 私有审查候选版**
+## V0.6.0 重大功能更新｜回复媒体补扫（评审版）
+
+**2027-01-02：** V0.6.0 的功能候选源码与详细文档已提交到独立评审分支。
+
+- 新增按 Handle 补扫账号本人回复中直接附带的图片、视频及动图，并独立统计。
+- 新增默认配置 `"include_replies": true`、`--no-replies` 关闭选项、独立分页和合并去重。
+- 保留原有账号归档路径、命名、单条 Post 输入及本地索引设计。升级前请备份数据和配置。
+- 回复补扫需要另行授权的 X 官方 API Token（`X_MEDIA_API_TOKEN`）；仅 Cookie 时不会误报补扫完成。实际覆盖范围取决于平台授权与接口可见范围。
+
+**获取 V0.6.0：** [查看评审分支源码](https://github.com/corey102/x-media-downloader-rust/tree/v0.6.0-review) · [详细使用与升级指南](https://github.com/corey102/x-media-downloader-rust/blob/v0.6.0-review/README.md) · [版本更新日志](https://github.com/corey102/x-media-downloader-rust/blob/v0.6.0-review/CHANGELOG.md)
+
+**发行状态：** V0.6.0 尚待编译测试、实际联网验收及独立 EXE 构建；本项目默认分支仍为 V0.5.0。本次未修复现有依赖安全问题，不应视作正式生产发行版。已有 [V0.5.0 Release](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.5.0-private-review) 保留。
+
+---
+
+> **默认分支：V0.5.0 私有审查候选版**
 >
 > 已完成本地编译、19项自动化单元测试及8项EXE离线测试。
 > 实际联网功能、第三方授权及许可证尚未完成验证。
