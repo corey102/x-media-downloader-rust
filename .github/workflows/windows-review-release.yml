@@ -1,0 +1,161 @@
+name: Windows x64 review build and release
+
+on:
+  push:
+    branches: [v0.6.0-review]
+    paths:
+      - '.github/workflows/windows-review-release.yml'
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'settings.example.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-v060-review-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/v0.6.0-review'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and run Rust tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          rustc --version
+          cargo --version
+          rustup target add x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Rust target setup failed' }
+          cargo test --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed' }
+          cargo build --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
+      - name: Assemble credential-free portable package and run EXE smoke tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path 'target/x86_64-pc-windows-msvc/release/x_rust_media.exe').Path
+          $out = Join-Path $PWD 'release-assets'
+          $portable = Join-Path $PWD 'portable-review'
+          New-Item -ItemType Directory -Path $out,$portable -Force | Out-Null
+          Copy-Item $exe (Join-Path $portable 'x_rust_media.exe')
+          $files = @('settings.example.json','api_template.example.json','README.md','CHANGELOG.md','SECURITY.md')
+          foreach ($name in $files) { Copy-Item $name $portable }
+          $cfg = Get-Content (Join-Path $portable 'settings.example.json') -Raw | ConvertFrom-Json
+          if ($cfg.cookie -ne '' -or $cfg.accounts -ne '' -or $cfg.proxy -ne '' -or $cfg.include_replies -ne $true) { throw 'Example configuration contains unexpected data' }
+          $template = Get-Content (Join-Path $portable 'api_template.example.json') -Raw | ConvertFrom-Json
+          if (-not [string]::IsNullOrEmpty($template.authorization)) { throw 'Example template includes an authorization value' }
+          Copy-Item (Join-Path $portable 'settings.example.json') (Join-Path $portable 'settings.json')
+          @'
+          @echo off
+          setlocal
+          cd /d "%~dp0"
+          chcp 65001 >nul
+          if not exist "settings.json" copy /y "settings.example.json" "settings.json" >nul
+          x_rust_media.exe --check %*
+          set "result=%errorlevel%"
+          pause
+          exit /b %result%
+          '@ | Set-Content (Join-Path $portable 'Start_Offline_Check.bat') -Encoding ascii
+          @'
+          @echo off
+          setlocal
+          cd /d "%~dp0"
+          chcp 65001 >nul
+          if not exist "settings.json" copy /y "settings.example.json" "settings.json" >nul
+          x_rust_media.exe %*
+          set "result=%errorlevel%"
+          pause
+          exit /b %result%
+          '@ | Set-Content (Join-Path $portable 'Start_Download.bat') -Encoding ascii
+          @'
+          X Rust Media V0.6.0 - Windows x64 review build
+          1. Extract the complete ZIP into a new directory.
+          2. Double-click Start_Offline_Check.bat and enter a synthetic target, e.g. @example.
+          3. For authorized online use, configure your own local settings.json and authorized api_template.json.
+          4. The reply supplement also needs an authorized X_MEDIA_API_TOKEN environment variable.
+          5. Double-click Start_Download.bat. A standalone EXE also needs the local configuration files.
+          Offline tests do not verify live service access. This is not production-ready.
+          Known dependency security issues and third-party authorization/licensing review remain pending.
+          Do not publish real configuration, credentials, media, account IDs or logs.
+          '@ | Set-Content (Join-Path $portable 'START_HERE.txt') -Encoding utf8
+          Push-Location $portable
+          try {
+            & .\x_rust_media.exe --check --targets '@example'
+            if ($LASTEXITCODE -ne 0) { throw 'Single account EXE check failed' }
+            & .\x_rust_media.exe --check --targets '@example,@example2'
+            if ($LASTEXITCODE -ne 0) { throw 'Multiple account EXE check failed' }
+            & .\x_rust_media.exe --check --targets 'https://x.com/example/status/123'
+            if ($LASTEXITCODE -ne 0) { throw 'Post link EXE check failed' }
+            & .\x_rust_media.exe --check --no-replies --targets '@example,https://x.com/example/status/123'
+            if ($LASTEXITCODE -ne 0) { throw 'Mixed target EXE check failed' }
+            & .\x_rust_media.exe --check --targets 'not/a/valid/handle'
+            if ($LASTEXITCODE -eq 0) { throw 'Invalid target incorrectly accepted' }
+            if (Test-Path '.\downloads') { throw 'Offline checks unexpectedly wrote a downloads directory' }
+          } finally { Pop-Location }
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          if ($bytes.Length -lt 4096 -or $bytes[0] -ne 77 -or $bytes[1] -ne 90) { throw 'Not a Windows EXE' }
+          Copy-Item $exe (Join-Path $out 'x_rust_media.exe')
+          $zip = Join-Path $out 'X_Rust_Media_V0.6.0_windows-x64_review.zip'
+          Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $zip -Force
+          $entries = @((Get-ChildItem $out -File | Sort-Object Name) | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name })
+          $entries | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+          Get-ChildItem $out -File | Select-Object Name,Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x-rust-media-v060-windows-x64
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/v0.6.0-review'
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: x-rust-media-v060-windows-x64
+          path: release-assets
+      - name: Publish verified Windows review assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'v0.6.0-review'
+          $existing = gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'A release with this tag already exists; no assets were changed.' }
+          $notes = @'
+          ## V0.6.0 — 功能评审预发行版 / Functional review prerelease
+
+          本版本新增本人回复媒体补扫、独立分页、统计及合并去重。Windows x64 通过本次工作流的锁定依赖编译、Rust 单元测试和 EXE 离线输入检查后才会发布。
+
+          推荐下载 ZIP 并完整解压，双击 Start_Offline_Check.bat，然后在满足平台授权前置条件后配置本地 settings.json、经授权的 api_template.json 及补扫所需的 X_MEDIA_API_TOKEN，再运行 Start_Download.bat。单独下载 EXE 仍需要本地配置文件。已编译 EXE 不需要安装 Rust 或再次编译。
+
+          - 便携 ZIP：程序、空白配置、启动脚本、使用文档。
+          - x_rust_media.exe：Windows x64 已编译程序。
+          - SHA256SUMS.txt：文件完整性校验。
+
+          真实 X 联网下载、授权、历史覆盖、第三方许可及已知依赖安全问题仍待验证或修复。仅供有授权的评审用途，不是正式生产发行版。实际使用前请备份原下载文件及索引，不要上传凭据、使用记录或私人链接。
+
+          详细指南：https://github.com/corey102/x-media-downloader-rust/tree/v0.6.0-review
+          '@
+          $notes | Set-Content 'release-notes.md' -Encoding utf8
+          gh release create $tag 'release-assets/x_rust_media.exe' 'release-assets/X_Rust_Media_V0.6.0_windows-x64_review.zip' 'release-assets/SHA256SUMS.txt' --target $env:GITHUB_SHA --title 'X Rust Media V0.6.0 - Windows x64 Review' --notes-file release-notes.md --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
+          gh release view $tag --json tagName,isPrerelease,url,assets
+          if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
