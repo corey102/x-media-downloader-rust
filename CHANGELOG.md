@@ -27,13 +27,15 @@
 
 ## [0.6.0] - 2027-01-02
 
-Status: Functional Review Candidate / 功能评审候选版
+Status: Windows x64 Functional Review Prerelease / 功能评审预发行版
 
 - 新增本人回复媒体补扫、独立分页、统计和合并去重。
 - 默认 include_replies: true，可用 --no-replies 关闭。
 - 需授权官方 X API Token；缺少 Token 时明确报告回复未补扫。
 - 新增离线回归测试、配置与升级指南。
-- 未完成编译、Windows EXE 构建及实网验收；既有依赖安全问题尚未修复。
+- Windows x64 锁定依赖编译通过；Rust 单元测试 26/26、EXE 离线输入检查 5/5 通过。
+- 已发布 [预发行版 EXE、便携 ZIP 及 SHA-256](https://github.com/corey102/x-media-downloader-rust/releases/tag/v0.6.0-review)；[构建记录](https://github.com/corey102/x-media-downloader-rust/actions/runs/53269307712)。
+- 实网验收及第三方许可仍待验证；既有依赖安全问题尚未修复。
 
 ## [0.5.0] - 2026-12-30
 
